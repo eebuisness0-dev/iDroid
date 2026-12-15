@@ -22,6 +22,7 @@
 #include "path.h"
 #include "pidfd.h"
 #include "proc.h"
+#include "fairplay.h"
 #include "trap.h"
 
 #ifndef MADV_WIPEONFORK
@@ -402,6 +403,9 @@ Sys csops(Ctx&, const uint64_t* a) {
         const Sig* s = sig_of(gpath, &img, &open_err);
         if (!s) return Sys::fail(d::err(open_err ? open_err : EIO));
         flags = codesign_parse::status_flags_for(gpath, s->parsed);
+      }
+      if (fairplay::find_dyld_inject(gpath, nullptr) || getenv("IDROID_ALLOW_DYLD_INSERT")) {
+        flags = (flags & ~(0x800u | 0x2000u)) | 0x4u;  // drop RESTRICT and REQUIRE_LV, add GET_TASK_ALLOW
       }
       if (usize >= 4) memcpy(reinterpret_cast<void*>(uaddr), &flags, 4);
       return Sys::ok();
